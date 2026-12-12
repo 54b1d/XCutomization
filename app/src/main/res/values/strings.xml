@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">X Cutomization</string>
+    <string name="accessibility_service_title">Back Tap Customization Service</string>
+    <string name="accessibility_service_description">Provides low-latency back tap gesture detection to trigger customizable system and app actions.</string>
+</resources>
