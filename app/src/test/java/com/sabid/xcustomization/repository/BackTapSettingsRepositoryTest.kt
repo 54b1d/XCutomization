@@ -53,6 +53,7 @@ class BackTapSettingsRepositoryTest {
         assertTrue(settings.hapticFeedbackEnabled)
         assertTrue(settings.gateScreenOff)
         assertTrue(settings.gateInCall)
+        assertTrue(settings.autostartOnBoot)
         assertTrue(settings.serviceEnabled)
     }
 
@@ -100,6 +101,13 @@ class BackTapSettingsRepositoryTest {
     }
 
     @Test
+    fun `test updating autostartOnBoot`() = testScope.runTest {
+        repository.setAutostartOnBoot(false)
+        val settings = repository.settingsFlow.first()
+        assertFalse(settings.autostartOnBoot)
+    }
+
+    @Test
     fun `test updateSettings atomically`() = testScope.runTest {
         val newSettings = BackTapSettings(
             doubleTapAction = BackTapAction.QUICK_SETTINGS,
@@ -109,6 +117,7 @@ class BackTapSettingsRepositoryTest {
             hapticFeedbackEnabled = false,
             gateScreenOff = false,
             gateInCall = true,
+            autostartOnBoot = false,
             serviceEnabled = false
         )
         repository.updateSettings(newSettings)
@@ -121,6 +130,7 @@ class BackTapSettingsRepositoryTest {
         assertFalse(retrieved.hapticFeedbackEnabled)
         assertFalse(retrieved.gateScreenOff)
         assertTrue(retrieved.gateInCall)
+        assertFalse(retrieved.autostartOnBoot)
         assertFalse(retrieved.serviceEnabled)
     }
 }

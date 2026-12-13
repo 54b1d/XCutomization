@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PhoneInTalk
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.ScreenLockPortrait
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
@@ -123,6 +124,7 @@ fun DashboardScreen(
         onSensitivityChange = { viewModel.setSensitivity(it) },
         onGateScreenOffChange = { viewModel.setGateScreenOff(it) },
         onGateInCallChange = { viewModel.setGateInCall(it) },
+        onAutostartOnBootChange = { viewModel.setAutostartOnBoot(it) },
         onHapticFeedbackChange = { viewModel.setHapticFeedbackEnabled(it) },
         modifier = modifier
     )
@@ -142,6 +144,7 @@ fun DashboardContent(
     onGateInCallChange: (Boolean) -> Unit,
     onHapticFeedbackChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    onAutostartOnBootChange: (Boolean) -> Unit = {},
     liveForce: Float = 0f,
     isPressed: Boolean = false,
     lastGesture: BackTapEvent.TapDetected? = null,
@@ -238,8 +241,10 @@ fun DashboardContent(
             GatingCard(
                 gateScreenOff = settings.gateScreenOff,
                 gateInCall = settings.gateInCall,
+                autostartOnBoot = settings.autostartOnBoot,
                 onGateScreenOffChanged = onGateScreenOffChange,
-                onGateInCallChanged = onGateInCallChange
+                onGateInCallChanged = onGateInCallChange,
+                onAutostartOnBootChanged = onAutostartOnBootChange
             )
 
             FeedbackCard(
@@ -637,6 +642,37 @@ fun ServiceStatusCard(
                 )
             }
 
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Helpful text badge explaining reboot autostart behavior
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(
+                        if (isActive)
+                            MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)
+                        else
+                            MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
+                    )
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.RestartAlt,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Accessibility Services autostart on system reboot once granted.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
             AnimatedVisibility(
                 visible = !isServiceRunning,
                 enter = fadeIn(),
@@ -843,8 +879,10 @@ fun SensitivityCard(
 fun GatingCard(
     gateScreenOff: Boolean,
     gateInCall: Boolean,
+    autostartOnBoot: Boolean = true,
     onGateScreenOffChanged: (Boolean) -> Unit,
     onGateInCallChanged: (Boolean) -> Unit,
+    onAutostartOnBootChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -861,13 +899,23 @@ fun GatingCard(
                 )
                 Spacer(modifier = Modifier.width(12.dp))
                 Text(
-                    text = "Gating & Conditions",
+                    text = "Gating & System Options",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
             }
 
             Spacer(modifier = Modifier.height(12.dp))
+
+            SettingSwitchRow(
+                title = "Start on device boot",
+                subtitle = "Automatically initialize Back Tap service after device reboot",
+                icon = Icons.Rounded.RestartAlt,
+                checked = autostartOnBoot,
+                onCheckedChange = onAutostartOnBootChanged
+            )
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
             SettingSwitchRow(
                 title = "Pause when screen off",
