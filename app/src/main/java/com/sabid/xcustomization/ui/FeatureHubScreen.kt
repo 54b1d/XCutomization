@@ -1,5 +1,8 @@
 package com.sabid.xcustomization.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,17 +26,22 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForwardIos
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Gesture
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -52,7 +60,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.sabid.xcustomization.engine.DetectionMode
 import com.sabid.xcustomization.repository.BackTapSettings
 import com.sabid.xcustomization.ui.theme.XCutomizationTheme
 
@@ -69,8 +76,8 @@ data class FeatureEntryItem(
 @Composable
 fun FeatureHubScreen(
     viewModel: MainViewModel,
+    onOpenDashboard: () -> Unit,
     onOpenCustomGestures: () -> Unit,
-    onOpenClassicBackTap: () -> Unit,
     onOpenActionShortcuts: () -> Unit,
     onOpenGatingAutomation: () -> Unit,
     modifier: Modifier = Modifier
@@ -101,9 +108,8 @@ fun FeatureHubScreen(
         falseFlagCount = falseFlags.size,
         onOpenAccessibilitySettings = { viewModel.openAccessibilitySettings(context) },
         onServiceEnabledChange = { viewModel.setServiceEnabled(it) },
-        onDetectionModeChange = { viewModel.setDetectionMode(it) },
+        onOpenDashboard = onOpenDashboard,
         onOpenCustomGestures = onOpenCustomGestures,
-        onOpenClassicBackTap = onOpenClassicBackTap,
         onOpenActionShortcuts = onOpenActionShortcuts,
         onOpenGatingAutomation = onOpenGatingAutomation,
         modifier = modifier
@@ -119,31 +125,30 @@ fun FeatureHubContent(
     falseFlagCount: Int,
     onOpenAccessibilitySettings: () -> Unit,
     onServiceEnabledChange: (Boolean) -> Unit,
-    onDetectionModeChange: (DetectionMode) -> Unit,
+    onOpenDashboard: () -> Unit,
     onOpenCustomGestures: () -> Unit,
-    onOpenClassicBackTap: () -> Unit,
     onOpenActionShortcuts: () -> Unit,
     onOpenGatingAutomation: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val features = listOf(
         FeatureEntryItem(
+            id = "dashboard",
+            title = "Customization Dashboard",
+            subtitle = "Overview & controls for active services, system gating, and upcoming features",
+            statusBadge = if (isServiceRunning && settings.serviceEnabled) "Service Running" else "Service Paused",
+            isHighlighted = false,
+            icon = Icons.Rounded.Dashboard,
+            onClick = onOpenDashboard
+        ),
+        FeatureEntryItem(
             id = "custom_gestures",
             title = "Custom Gesture Studio",
             subtitle = "Record your own motion patterns & tag false flags so the detector learns what to ignore",
             statusBadge = "$customGestureCount active • $falseFlagCount false flags",
-            isHighlighted = settings.detectionMode == DetectionMode.CUSTOM_GESTURES,
+            isHighlighted = true,
             icon = Icons.Rounded.Gesture,
             onClick = onOpenCustomGestures
-        ),
-        FeatureEntryItem(
-            id = "classic_back_tap",
-            title = "Classic Back Tap",
-            subtitle = "Predefined double/triple back tap detector with Low/Medium/High sensitivity & live meter",
-            statusBadge = "Sens: ${settings.sensitivity.name.lowercase().replaceFirstChar { it.uppercase() }}",
-            isHighlighted = settings.detectionMode == DetectionMode.CLASSIC_BACK_TAP,
-            icon = Icons.Rounded.TouchApp,
-            onClick = onOpenClassicBackTap
         ),
         FeatureEntryItem(
             id = "action_shortcuts",
@@ -220,13 +225,6 @@ fun FeatureHubContent(
             }
 
             item {
-                ActiveEngineSelectorCard(
-                    selectedMode = settings.detectionMode,
-                    onModeSelected = onDetectionModeChange
-                )
-            }
-
-            item {
                 Text(
                     text = "Features",
                     style = MaterialTheme.typography.titleMedium,
@@ -244,56 +242,137 @@ fun FeatureHubContent(
 }
 
 @Composable
-private fun ActiveEngineSelectorCard(
-    selectedMode: DetectionMode,
-    onModeSelected: (DetectionMode) -> Unit
+fun ServiceStatusCard(
+    isServiceRunning: Boolean,
+    serviceEnabledInSettings: Boolean,
+    onOpenAccessibilitySettings: () -> Unit,
+    onServiceEnabledChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
 ) {
+    val isActive = isServiceRunning && serviceEnabledInSettings
+
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+            containerColor = if (isActive)
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+            else
+                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
         )
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = "Active Gesture Engine",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = selectedMode.description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(12.dp))
+        Column(modifier = Modifier.padding(18.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                DetectionMode.entries.forEach { mode ->
-                    val isSelected = mode == selectedMode
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = { onModeSelected(mode) },
-                        leadingIcon = if (isSelected) {
-                            {
-                                Icon(
-                                    imageVector = Icons.Rounded.CheckCircle,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        } else null,
-                        label = {
-                            Text(
-                                text = if (mode == DetectionMode.CLASSIC_BACK_TAP) "Classic Tap" else "Custom Recorded",
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                            )
-                        },
-                        modifier = Modifier.weight(1f)
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (isActive) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.error
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (isActive) Icons.Rounded.CheckCircle else Icons.Rounded.Warning,
+                        contentDescription = null,
+                        tint = if (isActive) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onError,
+                        modifier = Modifier.size(26.dp)
                     )
+                }
+
+                Spacer(modifier = Modifier.width(16.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (isActive) "Service Active" else "Service Inactive",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isActive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer
+                    )
+                    Text(
+                        text = if (isActive)
+                            "Custom gesture detection is running"
+                        else if (!isServiceRunning)
+                            "Accessibility Service required"
+                        else
+                            "Gesture engine paused in settings",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Switch(
+                    checked = serviceEnabledInSettings,
+                    onCheckedChange = onServiceEnabledChange
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(
+                        if (isActive)
+                            MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)
+                        else
+                            MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
+                    )
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.RestartAlt,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Accessibility Services autostart on system reboot once granted.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            AnimatedVisibility(
+                visible = !isServiceRunning,
+                enter = fadeIn(),
+                exit = fadeOut()
+            ) {
+                Column {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Text(
+                        text = "Custom Gesture detection requires the Accessibility Service to perform system actions.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Button(
+                        onClick = onOpenAccessibilitySettings,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Settings,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Enable in Accessibility Settings",
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
             }
         }
@@ -390,15 +469,14 @@ private fun FeatureListCard(item: FeatureEntryItem) {
 private fun FeatureHubPreview() {
     XCutomizationTheme(darkTheme = false) {
         FeatureHubContent(
-            settings = BackTapSettings(detectionMode = DetectionMode.CUSTOM_GESTURES),
+            settings = BackTapSettings(),
             isServiceRunning = true,
             customGestureCount = 2,
             falseFlagCount = 3,
             onOpenAccessibilitySettings = {},
             onServiceEnabledChange = {},
-            onDetectionModeChange = {},
+            onOpenDashboard = {},
             onOpenCustomGestures = {},
-            onOpenClassicBackTap = {},
             onOpenActionShortcuts = {},
             onOpenGatingAutomation = {}
         )

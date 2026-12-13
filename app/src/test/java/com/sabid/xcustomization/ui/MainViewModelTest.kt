@@ -3,8 +3,6 @@ package com.sabid.xcustomization.ui
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
-import com.sabid.xcustomization.actions.BackTapAction
-import com.sabid.xcustomization.engine.Sensitivity
 import com.sabid.xcustomization.repository.BackTapSettings
 import com.sabid.xcustomization.repository.BackTapSettingsRepository
 import kotlinx.coroutines.Dispatchers
@@ -27,18 +25,6 @@ class FakeSettingsRepository : BackTapSettingsRepository(
 ) {
     private val _settings = MutableStateFlow(BackTapSettings())
     override val settingsFlow = _settings
-
-    override suspend fun setDoubleTapAction(action: BackTapAction, packageName: String) {
-        _settings.value = _settings.value.copy(doubleTapAction = action, doubleTapAppPackage = packageName)
-    }
-
-    override suspend fun setTripleTapAction(action: BackTapAction, packageName: String) {
-        _settings.value = _settings.value.copy(tripleTapAction = action, tripleTapAppPackage = packageName)
-    }
-
-    override suspend fun setSensitivity(sensitivity: Sensitivity) {
-        _settings.value = _settings.value.copy(sensitivity = sensitivity)
-    }
 
     override suspend fun setHapticFeedbackEnabled(enabled: Boolean) {
         _settings.value = _settings.value.copy(hapticFeedbackEnabled = enabled)
@@ -95,17 +81,11 @@ class MainViewModelTest {
     @Test
     fun `test repository updates through settings flow`() = testScope.runTest {
         val fakeRepo = FakeSettingsRepository()
-        fakeRepo.setDoubleTapAction(BackTapAction.FLASHLIGHT)
-        fakeRepo.setTripleTapAction(BackTapAction.LOCK_SCREEN)
-        fakeRepo.setSensitivity(Sensitivity.HIGH)
         fakeRepo.setGateScreenOff(false)
         fakeRepo.setGateInCall(false)
         fakeRepo.setHapticFeedbackEnabled(false)
 
         val settings = fakeRepo.settingsFlow.value
-        assertEquals(BackTapAction.FLASHLIGHT, settings.doubleTapAction)
-        assertEquals(BackTapAction.LOCK_SCREEN, settings.tripleTapAction)
-        assertEquals(Sensitivity.HIGH, settings.sensitivity)
         assertEquals(false, settings.gateScreenOff)
         assertEquals(false, settings.gateInCall)
         assertEquals(false, settings.hapticFeedbackEnabled)

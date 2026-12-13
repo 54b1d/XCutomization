@@ -14,9 +14,9 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import com.sabid.xcustomization.ui.ActionShortcutsRoute
 import com.sabid.xcustomization.ui.ActionShortcutsScreen
-import com.sabid.xcustomization.ui.ClassicBackTapRoute
 import com.sabid.xcustomization.ui.CustomGestureStudioRoute
 import com.sabid.xcustomization.ui.CustomGestureStudioScreen
+import com.sabid.xcustomization.ui.DashboardRoute
 import com.sabid.xcustomization.ui.DashboardScreen
 import com.sabid.xcustomization.ui.FeatureHubRoute
 import com.sabid.xcustomization.ui.FeatureHubScreen
@@ -44,11 +44,11 @@ class MainActivity : ComponentActivity() {
                             entry<FeatureHubRoute> {
                                 FeatureHubScreen(
                                     viewModel = viewModel,
+                                    onOpenDashboard = dropUnlessResumed {
+                                        backStack.add(DashboardRoute)
+                                    },
                                     onOpenCustomGestures = dropUnlessResumed {
                                         backStack.add(CustomGestureStudioRoute)
-                                    },
-                                    onOpenClassicBackTap = dropUnlessResumed {
-                                        backStack.add(ClassicBackTapRoute)
                                     },
                                     onOpenActionShortcuts = dropUnlessResumed {
                                         backStack.add(ActionShortcutsRoute)
@@ -59,15 +59,21 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
 
-                            entry<CustomGestureStudioRoute> {
-                                CustomGestureStudioScreen(
+                            entry<DashboardRoute> {
+                                DashboardScreen(
                                     viewModel = viewModel,
+                                    onOpenCustomGestures = dropUnlessResumed {
+                                        backStack.add(CustomGestureStudioRoute)
+                                    },
+                                    onOpenActionShortcuts = dropUnlessResumed {
+                                        backStack.add(ActionShortcutsRoute)
+                                    },
                                     onNavigateBack = { backStack.removeLastOrNull() }
                                 )
                             }
 
-                            entry<ClassicBackTapRoute> {
-                                DashboardScreen(
+                            entry<CustomGestureStudioRoute> {
+                                CustomGestureStudioScreen(
                                     viewModel = viewModel,
                                     onNavigateBack = { backStack.removeLastOrNull() }
                                 )

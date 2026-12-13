@@ -11,10 +11,6 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.sabid.xcustomization.actions.ActionExecutor
 import com.sabid.xcustomization.actions.BackTapAction
-import com.sabid.xcustomization.engine.BackTapDetector
-import com.sabid.xcustomization.engine.BackTapEvent
-import com.sabid.xcustomization.engine.DetectionMode
-import com.sabid.xcustomization.engine.Sensitivity
 import com.sabid.xcustomization.gesture.CustomGesture
 import com.sabid.xcustomization.gesture.CustomGestureDatabase
 import com.sabid.xcustomization.gesture.CustomGestureEngine
@@ -28,8 +24,6 @@ import com.sabid.xcustomization.repository.BackTapSettings
 import com.sabid.xcustomization.repository.BackTapSettingsRepository
 import com.sabid.xcustomization.repository.backTapDataStore
 import com.sabid.xcustomization.service.BackTapAccessibilityService
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -72,18 +66,6 @@ class MainViewModel @JvmOverloads constructor(
     private val _isAccessibilityServiceEnabled = MutableStateFlow(false)
     val isAccessibilityServiceEnabled: StateFlow<Boolean> = _isAccessibilityServiceEnabled.asStateFlow()
 
-    private val _liveForce = MutableStateFlow(0f)
-    val liveForce: StateFlow<Float> = _liveForce.asStateFlow()
-
-    private val _lastGesture = MutableStateFlow<BackTapEvent.TapDetected?>(null)
-    val lastGesture: StateFlow<BackTapEvent.TapDetected?> = _lastGesture.asStateFlow()
-
-    private val _isPressed = MutableStateFlow(false)
-    val isPressed: StateFlow<Boolean> = _isPressed.asStateFlow()
-
-    private val _tapCount = MutableStateFlow(0)
-    val tapCount: StateFlow<Int> = _tapCount.asStateFlow()
-
     // Custom gesture recording & live match state
     private val _isRecording = MutableStateFlow(false)
     val isRecording: StateFlow<Boolean> = _isRecording.asStateFlow()
@@ -103,10 +85,8 @@ class MainViewModel @JvmOverloads constructor(
     private val _lastCustomRejectionReason = MutableStateFlow<String?>(null)
     val lastCustomRejectionReason: StateFlow<String?> = _lastCustomRejectionReason.asStateFlow()
 
-    private var fallbackClassicDetector: BackTapDetector? = null
     private var studioGestureEngine: CustomGestureEngine? = null
     private var sensorManager: SensorManager? = null
-    private var pressedResetJob: Job? = null
     private val localActionExecutor = ActionExecutor(application)
 
     init {
@@ -118,16 +98,11 @@ class MainViewModel @JvmOverloads constructor(
         val context = getApplication<Application>()
         sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
 
-        val classicDetector = BackTapDetector(scope = viewModelScope)
-        fallbackClassicDetector = classicDetector
-
         val customEngine = CustomGestureEngine()
         studioGestureEngine = customEngine
 
         viewModelScope.launch {
-            settings.collect { s ->
-                classicDetector.sensitivity = s.sensitivity
-                classicDetector.customThreshold = s.customThreshold
+            settings.collect { _ ->
                 updateFallbackSensors()
             }
         }
@@ -146,70 +121,14 @@ class MainViewModel @JvmOverloads constructor(
 
         viewModelScope.launch {
             isAccessibilityServiceEnabled.collect {
-                _tapCount.value = 0
                 updateFallbackSensors()
-            }
-        }
-
-        viewModelScope.launch {
-            classicDetector.currentTapForce.collect { force ->
-                if (!_isAccessibilityServiceEnabled.value &&
-                    settings.value.detectionMode == DetectionMode.CLASSIC_BACK_TAP
-                ) {
-                    updateLiveForce(force)
-                }
-            }
-        }
-
-        viewModelScope.launch {
-            BackTapAccessibilityService.liveTapForce.collect { force ->
-                if (_isAccessibilityServiceEnabled.value &&
-                    settings.value.detectionMode == DetectionMode.CLASSIC_BACK_TAP
-                ) {
-                    updateLiveForce(force)
-                }
-            }
-        }
-
-        viewModelScope.launch {
-            classicDetector.lastDetectedTapEvent.collect { event ->
-                if (!_isAccessibilityServiceEnabled.value && event != null) {
-                    onTapDetected(event)
-                }
-            }
-        }
-
-        viewModelScope.launch {
-            BackTapAccessibilityService.lastTapEvent.collect { event ->
-                if (_isAccessibilityServiceEnabled.value && event != null) {
-                    onTapDetected(event)
-                }
-            }
-        }
-
-        viewModelScope.launch {
-            classicDetector.tapCount.collect { count ->
-                if (!_isAccessibilityServiceEnabled.value) {
-                    _tapCount.value = count
-                }
-            }
-        }
-
-        viewModelScope.launch {
-            BackTapAccessibilityService.tapCount.collect { count ->
-                if (_isAccessibilityServiceEnabled.value) {
-                    _tapCount.value = count
-                }
             }
         }
 
         // Custom gesture engine collectors
         viewModelScope.launch {
             customEngine.liveEnergy.collect { energy ->
-                if (_isRecording.value ||
-                    (!_isAccessibilityServiceEnabled.value &&
-                        settings.value.detectionMode == DetectionMode.CUSTOM_GESTURES)
-                ) {
+                if (_isRecording.value || !_isAccessibilityServiceEnabled.value) {
                     _liveCustomEnergy.value = energy
                 }
             }
@@ -217,10 +136,7 @@ class MainViewModel @JvmOverloads constructor(
 
         viewModelScope.launch {
             BackTapAccessibilityService.liveCustomEnergy.collect { energy ->
-                if (!_isRecording.value &&
-                    _isAccessibilityServiceEnabled.value &&
-                    settings.value.detectionMode == DetectionMode.CUSTOM_GESTURES
-                ) {
+                if (!_isRecording.value && _isAccessibilityServiceEnabled.value) {
                     _liveCustomEnergy.value = energy
                 }
             }
@@ -276,15 +192,12 @@ class MainViewModel @JvmOverloads constructor(
 
     private fun updateFallbackSensors() {
         val sm = sensorManager ?: return
-        val classic = fallbackClassicDetector ?: return
         val studio = studioGestureEngine ?: return
 
         val recording = _isRecording.value
         val serviceActive = _isAccessibilityServiceEnabled.value
-        val mode = settings.value.detectionMode
 
         if (recording) {
-            classic.stopListening(sm)
             studio.engineMode = GestureEngineMode.RECORDING_SAMPLE
             studio.isEnabled = true
             studio.startListening(sm)
@@ -292,48 +205,13 @@ class MainViewModel @JvmOverloads constructor(
         }
 
         if (serviceActive) {
-            classic.stopListening(sm)
             studio.stopListening(sm)
             return
         }
 
-        when (mode) {
-            DetectionMode.CLASSIC_BACK_TAP -> {
-                studio.stopListening(sm)
-                classic.isEnabled = true
-                classic.startListening(sm)
-            }
-
-            DetectionMode.CUSTOM_GESTURES -> {
-                classic.stopListening(sm)
-                studio.engineMode = GestureEngineMode.PASSIVE_DETECTION
-                studio.isEnabled = true
-                studio.startListening(sm)
-            }
-        }
-    }
-
-    private fun updateLiveForce(force: Float) {
-        _liveForce.value = force
-        if (force >= 1.0f) {
-            triggerPressedState()
-        }
-    }
-
-    private fun onTapDetected(event: BackTapEvent.TapDetected) {
-        _lastGesture.value = event
-        triggerPressedState()
-    }
-
-    private fun triggerPressedState() {
-        _isPressed.value = true
-        pressedResetJob?.cancel()
-        pressedResetJob = viewModelScope.launch {
-            delay(750)
-            if (_liveForce.value < 1.0f) {
-                _isPressed.value = false
-            }
-        }
+        studio.engineMode = GestureEngineMode.PASSIVE_DETECTION
+        studio.isEnabled = true
+        studio.startListening(sm)
     }
 
     fun checkAccessibilityServiceStatus() {
@@ -408,9 +286,6 @@ class MainViewModel @JvmOverloads constructor(
                 strictness = strictness
             )
             _recordedSamples.value = emptyList()
-            if (settings.value.detectionMode != DetectionMode.CUSTOM_GESTURES) {
-                repository.setDetectionMode(DetectionMode.CUSTOM_GESTURES)
-            }
         }
     }
 
@@ -471,31 +346,7 @@ class MainViewModel @JvmOverloads constructor(
         }
     }
 
-    // Classic & Shared Settings
-    fun setDetectionMode(mode: DetectionMode) {
-        viewModelScope.launch {
-            repository.setDetectionMode(mode)
-        }
-    }
-
-    fun setDoubleTapAction(action: BackTapAction, packageName: String = "") {
-        viewModelScope.launch {
-            repository.setDoubleTapAction(action, packageName)
-        }
-    }
-
-    fun setTripleTapAction(action: BackTapAction, packageName: String = "") {
-        viewModelScope.launch {
-            repository.setTripleTapAction(action, packageName)
-        }
-    }
-
-    fun setSensitivity(sensitivity: Sensitivity) {
-        viewModelScope.launch {
-            repository.setSensitivity(sensitivity)
-        }
-    }
-
+    // Settings controls
     fun setHapticFeedbackEnabled(enabled: Boolean) {
         viewModelScope.launch {
             repository.setHapticFeedbackEnabled(enabled)
@@ -532,7 +383,6 @@ class MainViewModel @JvmOverloads constructor(
             BackTapAccessibilityService.instance?.setRecordingPaused(false)
         }
         sensorManager?.let {
-            fallbackClassicDetector?.stopListening(it)
             studioGestureEngine?.stopListening(it)
         }
     }

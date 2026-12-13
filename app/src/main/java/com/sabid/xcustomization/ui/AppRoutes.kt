@@ -7,10 +7,10 @@ import kotlinx.serialization.Serializable
 data object FeatureHubRoute : NavKey
 
 @Serializable
-data object CustomGestureStudioRoute : NavKey
+data object DashboardRoute : NavKey
 
 @Serializable
-data object ClassicBackTapRoute : NavKey
+data object CustomGestureStudioRoute : NavKey
 
 @Serializable
 data object ActionShortcutsRoute : NavKey

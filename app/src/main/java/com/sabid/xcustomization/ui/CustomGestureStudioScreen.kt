@@ -77,7 +77,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sabid.xcustomization.actions.BackTapAction
-import com.sabid.xcustomization.engine.DetectionMode
 import com.sabid.xcustomization.gesture.CustomGesture
 import com.sabid.xcustomization.gesture.CustomGestureMatch
 import com.sabid.xcustomization.gesture.FalseFlagRecord
@@ -95,7 +94,6 @@ fun CustomGestureStudioScreen(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val settings by viewModel.settings.collectAsStateWithLifecycle()
     val customGestures by viewModel.customGestures.collectAsStateWithLifecycle()
     val falseFlags by viewModel.falseFlags.collectAsStateWithLifecycle()
     val triggerLogs by viewModel.triggerLogs.collectAsStateWithLifecycle()
@@ -115,7 +113,6 @@ fun CustomGestureStudioScreen(
     }
 
     CustomGestureStudioContent(
-        detectionMode = settings.detectionMode,
         customGestures = customGestures,
         falseFlags = falseFlags,
         triggerLogs = triggerLogs,
@@ -126,7 +123,6 @@ fun CustomGestureStudioScreen(
         lastMatch = lastMatch,
         lastRejectionReason = lastRejectionReason,
         onNavigateBack = onNavigateBack,
-        onActivateCustomEngine = { viewModel.setDetectionMode(DetectionMode.CUSTOM_GESTURES) },
         onStartRecording = { viewModel.startGestureRecording() },
         onStopRecording = { viewModel.stopGestureRecording() },
         onRemoveRecordedSample = { viewModel.removeRecordedSample(it) },
@@ -149,7 +145,6 @@ fun CustomGestureStudioScreen(
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun CustomGestureStudioContent(
-    detectionMode: DetectionMode,
     customGestures: List<CustomGesture>,
     falseFlags: List<FalseFlagRecord>,
     triggerLogs: List<TriggerLogRecord>,
@@ -160,7 +155,6 @@ fun CustomGestureStudioContent(
     lastMatch: CustomGestureMatch?,
     lastRejectionReason: String?,
     onNavigateBack: () -> Unit,
-    onActivateCustomEngine: () -> Unit,
     onStartRecording: () -> Unit,
     onStopRecording: () -> Unit,
     onRemoveRecordedSample: (Int) -> Unit,
@@ -226,42 +220,6 @@ fun CustomGestureStudioContent(
             ),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            if (detectionMode != DetectionMode.CUSTOM_GESTURES) {
-                item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.tertiaryContainer
-                        )
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Classic Back Tap is currently active",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer
-                                )
-                                Text(
-                                    text = "Switch the active engine to Custom Recorded Gestures so your recorded motions trigger actions.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            FilledTonalButton(onClick = onActivateCustomEngine) {
-                                Text("Activate")
-                            }
-                        }
-                    }
-                }
-            }
 
             item {
                 GestureRecorderCard(
@@ -1077,7 +1035,6 @@ private fun CustomGestureStudioPreview() {
     )
     XCutomizationTheme(darkTheme = false) {
         CustomGestureStudioContent(
-            detectionMode = DetectionMode.CUSTOM_GESTURES,
             customGestures = listOf(
                 CustomGesture(
                     id = "1",
@@ -1116,7 +1073,6 @@ private fun CustomGestureStudioPreview() {
             lastMatch = null,
             lastRejectionReason = null,
             onNavigateBack = {},
-            onActivateCustomEngine = {},
             onStartRecording = {},
             onStopRecording = {},
             onRemoveRecordedSample = {},
