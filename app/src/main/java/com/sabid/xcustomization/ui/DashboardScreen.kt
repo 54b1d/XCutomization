@@ -37,6 +37,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,6 +51,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sabid.xcustomization.repository.BackTapSettings
 import com.sabid.xcustomization.ui.theme.XCutomizationTheme
+import com.sabid.xcustomization.vibrate.VibrateTimerState
 
 @Composable
 fun DashboardScreen(
@@ -64,6 +66,9 @@ fun DashboardScreen(
     val isServiceRunning by viewModel.isAccessibilityServiceEnabled.collectAsStateWithLifecycle()
     val customGestures by viewModel.customGestures.collectAsStateWithLifecycle()
     val falseFlags by viewModel.falseFlags.collectAsStateWithLifecycle()
+    val vibrateState by viewModel.vibrateTimerState.collectAsStateWithLifecycle()
+    val hasPolicyAccess = remember(vibrateState) { viewModel.hasNotificationPolicyAccess() }
+    val hasNotifPermission = remember { viewModel.hasPostNotificationsPermission(context) }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -83,12 +88,23 @@ fun DashboardScreen(
         isServiceRunning = isServiceRunning,
         customGestureCount = customGestures.count { it.enabled },
         falseFlagCount = falseFlags.size,
+        vibrateState = vibrateState,
+        hasNotificationPolicyAccess = hasPolicyAccess,
+        hasPostNotificationsPermission = hasNotifPermission,
         onOpenAccessibilitySettings = { viewModel.openAccessibilitySettings(context) },
         onServiceEnabledChange = { viewModel.setServiceEnabled(it) },
         onGateScreenOffChange = { viewModel.setGateScreenOff(it) },
         onGateInCallChange = { viewModel.setGateInCall(it) },
         onAutostartOnBootChange = { viewModel.setAutostartOnBoot(it) },
         onHapticFeedbackChange = { viewModel.setHapticFeedbackEnabled(it) },
+        onStartVibrateTimer = { viewModel.startVibrateTimer(it) },
+        onStopVibrateTimer = { viewModel.stopVibrateTimer() },
+        onAddStepMin = { viewModel.add5MinutesToVibrateTimer() },
+        onSubtractStepMin = { viewModel.subtract5MinutesFromVibrateTimer() },
+        onVibrateDurationChanged = { viewModel.setVibrateDefaultDurationMinutes(it) },
+        onIncrementChanged = { viewModel.setVibrateIncrementMinutes(it) },
+        onOpenPolicySettings = { viewModel.openNotificationPolicySettings(context) },
+        onOpenNotificationSettings = { viewModel.openAppNotificationSettings(context) },
         onOpenCustomGestures = onOpenCustomGestures,
         onOpenActionShortcuts = onOpenActionShortcuts,
         onNavigateBack = onNavigateBack,
@@ -103,11 +119,22 @@ fun DashboardContent(
     isServiceRunning: Boolean,
     customGestureCount: Int,
     falseFlagCount: Int,
+    vibrateState: VibrateTimerState,
+    hasNotificationPolicyAccess: Boolean,
+    hasPostNotificationsPermission: Boolean,
     onOpenAccessibilitySettings: () -> Unit,
     onServiceEnabledChange: (Boolean) -> Unit,
     onGateScreenOffChange: (Boolean) -> Unit,
     onGateInCallChange: (Boolean) -> Unit,
     onHapticFeedbackChange: (Boolean) -> Unit,
+    onStartVibrateTimer: (Int) -> Unit,
+    onStopVibrateTimer: () -> Unit,
+    onAddStepMin: () -> Unit,
+    onSubtractStepMin: () -> Unit,
+    onVibrateDurationChanged: (Int) -> Unit,
+    onIncrementChanged: (Int) -> Unit,
+    onOpenPolicySettings: () -> Unit,
+    onOpenNotificationSettings: () -> Unit,
     onOpenCustomGestures: () -> Unit,
     onOpenActionShortcuts: () -> Unit,
     modifier: Modifier = Modifier,
@@ -167,6 +194,36 @@ fun DashboardContent(
                 serviceEnabledInSettings = settings.serviceEnabled,
                 onOpenAccessibilitySettings = onOpenAccessibilitySettings,
                 onServiceEnabledChange = onServiceEnabledChange
+            )
+
+            Text(
+                text = "Timed Vibrate Feature",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+
+            VibrateTimerCard(
+                vibrateState = vibrateState,
+                hasNotificationPolicyAccess = hasNotificationPolicyAccess,
+                hasPostNotificationsPermission = hasPostNotificationsPermission,
+                onStartTimer = onStartVibrateTimer,
+                onStopTimer = onStopVibrateTimer,
+                onAddStepMin = onAddStepMin,
+                onSubtractStepMin = onSubtractStepMin,
+                onDurationChanged = onVibrateDurationChanged,
+                onIncrementChanged = onIncrementChanged,
+                onOpenPolicySettings = onOpenPolicySettings,
+                onOpenNotificationSettings = onOpenNotificationSettings
+            )
+
+            Text(
+                text = "Custom Motion Engine",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(top = 4.dp)
             )
 
             // Custom Gesture Engine Overview Card
@@ -338,11 +395,22 @@ private fun DashboardLightPreview() {
             isServiceRunning = true,
             customGestureCount = 3,
             falseFlagCount = 1,
+            vibrateState = VibrateTimerState(),
+            hasNotificationPolicyAccess = true,
+            hasPostNotificationsPermission = true,
             onOpenAccessibilitySettings = {},
             onServiceEnabledChange = {},
             onGateScreenOffChange = {},
             onGateInCallChange = {},
             onHapticFeedbackChange = {},
+            onStartVibrateTimer = {},
+            onStopVibrateTimer = {},
+            onAddStepMin = {},
+            onSubtractStepMin = {},
+            onVibrateDurationChanged = {},
+            onIncrementChanged = {},
+            onOpenPolicySettings = {},
+            onOpenNotificationSettings = {},
             onOpenCustomGestures = {},
             onOpenActionShortcuts = {}
         )

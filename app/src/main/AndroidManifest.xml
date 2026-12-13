@@ -7,6 +7,9 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
@@ -44,6 +47,17 @@
             </intent-filter>
         </receiver>
 
+        <receiver
+            android:name=".vibrate.VibrateTimerReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.sabid.xcustomization.vibrate.ACTION_ADD_5_MIN" />
+                <action android:name="com.sabid.xcustomization.vibrate.ACTION_SUBTRACT_5_MIN" />
+                <action android:name="com.sabid.xcustomization.vibrate.ACTION_STOP_TIMER" />
+            </intent-filter>
+        </receiver>
+
         <service
             android:name=".service.BackTapAccessibilityService"
             android:exported="true"
@@ -56,6 +70,17 @@
             <meta-data
                 android:name="android.accessibilityservice.AccessibilityService"
                 android:value="@xml/accessibility_service_config" />
+        </service>
+
+        <service
+            android:name=".vibrate.VibrateTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_qs_vibrate"
+            android:label="Vibrate Mode"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
         </service>
     </application>
 

@@ -23,6 +23,8 @@ import com.sabid.xcustomization.ui.FeatureHubScreen
 import com.sabid.xcustomization.ui.GatingAutomationRoute
 import com.sabid.xcustomization.ui.GatingAutomationScreen
 import com.sabid.xcustomization.ui.MainViewModel
+import com.sabid.xcustomization.ui.VibrateTimerRoute
+import com.sabid.xcustomization.ui.VibrateTimerScreen
 import com.sabid.xcustomization.ui.theme.XCutomizationTheme
 
 class MainActivity : ComponentActivity() {
@@ -50,6 +52,9 @@ class MainActivity : ComponentActivity() {
                                     onOpenCustomGestures = dropUnlessResumed {
                                         backStack.add(CustomGestureStudioRoute)
                                     },
+                                    onOpenVibrateTimer = dropUnlessResumed {
+                                        backStack.add(VibrateTimerRoute)
+                                    },
                                     onOpenActionShortcuts = dropUnlessResumed {
                                         backStack.add(ActionShortcutsRoute)
                                     },
@@ -68,6 +73,13 @@ class MainActivity : ComponentActivity() {
                                     onOpenActionShortcuts = dropUnlessResumed {
                                         backStack.add(ActionShortcutsRoute)
                                     },
+                                    onNavigateBack = { backStack.removeLastOrNull() }
+                                )
+                            }
+
+                            entry<VibrateTimerRoute> {
+                                VibrateTimerScreen(
+                                    viewModel = viewModel,
                                     onNavigateBack = { backStack.removeLastOrNull() }
                                 )
                             }

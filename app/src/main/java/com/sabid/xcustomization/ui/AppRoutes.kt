@@ -13,6 +13,9 @@ data object DashboardRoute : NavKey
 data object CustomGestureStudioRoute : NavKey
 
 @Serializable
+data object VibrateTimerRoute : NavKey
+
+@Serializable
 data object ActionShortcutsRoute : NavKey
 
 @Serializable

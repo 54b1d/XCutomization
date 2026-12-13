@@ -1,12 +1,16 @@
 package com.sabid.xcustomization.ui
 
+import android.Manifest
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Application
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.hardware.SensorManager
+import android.os.Build
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.sabid.xcustomization.actions.ActionExecutor
@@ -24,6 +28,8 @@ import com.sabid.xcustomization.repository.BackTapSettings
 import com.sabid.xcustomization.repository.BackTapSettingsRepository
 import com.sabid.xcustomization.repository.backTapDataStore
 import com.sabid.xcustomization.service.BackTapAccessibilityService
+import com.sabid.xcustomization.vibrate.VibrateTimerManager
+import com.sabid.xcustomization.vibrate.VibrateTimerState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -66,6 +72,8 @@ class MainViewModel @JvmOverloads constructor(
     private val _isAccessibilityServiceEnabled = MutableStateFlow(false)
     val isAccessibilityServiceEnabled: StateFlow<Boolean> = _isAccessibilityServiceEnabled.asStateFlow()
 
+    val vibrateTimerState: StateFlow<VibrateTimerState> = VibrateTimerManager.getInstance(application).timerState
+
     // Custom gesture recording & live match state
     private val _isRecording = MutableStateFlow(false)
     val isRecording: StateFlow<Boolean> = _isRecording.asStateFlow()
@@ -92,6 +100,12 @@ class MainViewModel @JvmOverloads constructor(
     init {
         checkAccessibilityServiceStatus()
         setupTapObservers()
+        viewModelScope.launch {
+            settings.collect { s ->
+                VibrateTimerManager.getInstance(application).setConfiguredDurationMinutes(s.vibrateDefaultDurationMinutes)
+                VibrateTimerManager.getInstance(application).setIncrementMinutes(s.vibrateIncrementMinutes)
+            }
+        }
     }
 
     private fun setupTapObservers() {
@@ -238,6 +252,75 @@ class MainViewModel @JvmOverloads constructor(
 
     fun openAccessibilitySettings(context: Context) {
         val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        }
+        context.startActivity(intent)
+    }
+
+    // Timed Vibrate Mode controls
+    fun startVibrateTimer(durationMinutes: Int? = null) {
+        val manager = VibrateTimerManager.getInstance(getApplication())
+        val defaultMin = settings.value.vibrateDefaultDurationMinutes
+        val stepMin = settings.value.vibrateIncrementMinutes
+        if (durationMinutes != null) {
+            manager.startTimer(durationMinutes, stepMin)
+        } else {
+            manager.startTimer(defaultMin, stepMin)
+        }
+    }
+
+    fun stopVibrateTimer() {
+        VibrateTimerManager.getInstance(getApplication()).stopTimer()
+    }
+
+    fun add5MinutesToVibrateTimer() {
+        val step = settings.value.vibrateIncrementMinutes
+        VibrateTimerManager.getInstance(getApplication()).addMinutes(step)
+    }
+
+    fun subtract5MinutesFromVibrateTimer() {
+        val step = settings.value.vibrateIncrementMinutes
+        VibrateTimerManager.getInstance(getApplication()).subtractMinutes(step)
+    }
+
+    fun setVibrateDefaultDurationMinutes(minutes: Int) {
+        viewModelScope.launch {
+            repository.setVibrateDefaultDurationMinutes(minutes)
+        }
+        VibrateTimerManager.getInstance(getApplication()).setConfiguredDurationMinutes(minutes)
+    }
+
+    fun setVibrateIncrementMinutes(minutes: Int) {
+        viewModelScope.launch {
+            repository.setVibrateIncrementMinutes(minutes)
+        }
+        VibrateTimerManager.getInstance(getApplication()).setIncrementMinutes(minutes)
+    }
+
+    fun hasNotificationPolicyAccess(): Boolean {
+        return VibrateTimerManager.getInstance(getApplication()).hasNotificationPolicyAccess()
+    }
+
+    fun openNotificationPolicySettings(context: Context) {
+        val intent = Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        }
+        context.startActivity(intent)
+    }
+
+    fun hasPostNotificationsPermission(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            return ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+        }
+        return true
+    }
+
+    fun openAppNotificationSettings(context: Context) {
+        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK
         }
         context.startActivity(intent)

@@ -1,0 +1,24 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <!-- Primary Object: Smartphone Body -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M15.5,2h-7C7.67,2 7,2.67 7,3.5v17C7,21.33 7.67,22 8.5,22h7c0.83,0 1.5,-0.67 1.5,-1.5v-17C17,2.67 16.33,2 15.5,2z M15.5,20.5h-7V3.5h7V20.5z" />
+
+    <!-- Analog Clock embedded inside Phone Display -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,7.5c-2.48,0 -4.5,2.02 -4.5,4.5s2.02,4.5 4.5,4.5 4.5,-2.02 4.5,-4.5S14.48,7.5 12,7.5z M12,15.25c-1.79,0 -3.25,-1.46 -3.25,-3.25S10.21,8.75 12,8.75s3.25,1.46 3.25,3.25 -1.46,3.25 -3.25,3.25z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12.5,9.5h-1v2.79l2.15,2.15 0.71,-0.71 -1.86,-1.86V9.5z" />
+
+    <!-- Primary Side Vibration Waves -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M0,15h1.8V9H0V15z M3.2,17h1.8V7H3.2V17z M22.2,9v6H24V9H22.2z M19,7v10h1.8V7H19z" />
+</vector>

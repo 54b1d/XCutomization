@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Gesture
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -62,6 +63,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sabid.xcustomization.repository.BackTapSettings
 import com.sabid.xcustomization.ui.theme.XCutomizationTheme
+import com.sabid.xcustomization.vibrate.VibrateTimerState
 
 data class FeatureEntryItem(
     val id: String,
@@ -78,6 +80,7 @@ fun FeatureHubScreen(
     viewModel: MainViewModel,
     onOpenDashboard: () -> Unit,
     onOpenCustomGestures: () -> Unit,
+    onOpenVibrateTimer: () -> Unit,
     onOpenActionShortcuts: () -> Unit,
     onOpenGatingAutomation: () -> Unit,
     modifier: Modifier = Modifier
@@ -87,6 +90,7 @@ fun FeatureHubScreen(
     val isServiceRunning by viewModel.isAccessibilityServiceEnabled.collectAsStateWithLifecycle()
     val customGestures by viewModel.customGestures.collectAsStateWithLifecycle()
     val falseFlags by viewModel.falseFlags.collectAsStateWithLifecycle()
+    val vibrateState by viewModel.vibrateTimerState.collectAsStateWithLifecycle()
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -106,10 +110,12 @@ fun FeatureHubScreen(
         isServiceRunning = isServiceRunning,
         customGestureCount = customGestures.count { it.enabled },
         falseFlagCount = falseFlags.size,
+        vibrateState = vibrateState,
         onOpenAccessibilitySettings = { viewModel.openAccessibilitySettings(context) },
         onServiceEnabledChange = { viewModel.setServiceEnabled(it) },
         onOpenDashboard = onOpenDashboard,
         onOpenCustomGestures = onOpenCustomGestures,
+        onOpenVibrateTimer = onOpenVibrateTimer,
         onOpenActionShortcuts = onOpenActionShortcuts,
         onOpenGatingAutomation = onOpenGatingAutomation,
         modifier = modifier
@@ -123,10 +129,12 @@ fun FeatureHubContent(
     isServiceRunning: Boolean,
     customGestureCount: Int,
     falseFlagCount: Int,
+    vibrateState: VibrateTimerState,
     onOpenAccessibilitySettings: () -> Unit,
     onServiceEnabledChange: (Boolean) -> Unit,
     onOpenDashboard: () -> Unit,
     onOpenCustomGestures: () -> Unit,
+    onOpenVibrateTimer: () -> Unit,
     onOpenActionShortcuts: () -> Unit,
     onOpenGatingAutomation: () -> Unit,
     modifier: Modifier = Modifier
@@ -140,6 +148,15 @@ fun FeatureHubContent(
             isHighlighted = false,
             icon = Icons.Rounded.Dashboard,
             onClick = onOpenDashboard
+        ),
+        FeatureEntryItem(
+            id = "vibrate_timer",
+            title = "Timed Vibrate Mode",
+            subtitle = "Turn on vibrate mode for a customizable period with notification controls (+/- 5m)",
+            statusBadge = if (vibrateState.isActive) "ACTIVE • ${vibrateState.remainingTimeMs / 60000}m left" else "Inactive (${vibrateState.totalDurationMinutes}m default)",
+            isHighlighted = vibrateState.isActive,
+            icon = Icons.Rounded.Vibration,
+            onClick = onOpenVibrateTimer
         ),
         FeatureEntryItem(
             id = "custom_gestures",
@@ -473,10 +490,12 @@ private fun FeatureHubPreview() {
             isServiceRunning = true,
             customGestureCount = 2,
             falseFlagCount = 3,
+            vibrateState = VibrateTimerState(),
             onOpenAccessibilitySettings = {},
             onServiceEnabledChange = {},
             onOpenDashboard = {},
             onOpenCustomGestures = {},
+            onOpenVibrateTimer = {},
             onOpenActionShortcuts = {},
             onOpenGatingAutomation = {}
         )
