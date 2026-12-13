@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import com.sabid.xcustomization.actions.BackTapAction
+import com.sabid.xcustomization.engine.DetectionMode
 import com.sabid.xcustomization.engine.Sensitivity
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -49,6 +50,7 @@ class BackTapSettingsRepositoryTest {
         assertEquals(BackTapAction.NOTIFICATIONS, settings.tripleTapAction)
         assertEquals("", settings.tripleTapAppPackage)
         assertEquals(Sensitivity.MEDIUM, settings.sensitivity)
+        assertEquals(DetectionMode.CLASSIC_BACK_TAP, settings.detectionMode)
         assertNull(settings.customThreshold)
         assertTrue(settings.hapticFeedbackEnabled)
         assertTrue(settings.gateScreenOff)
@@ -108,6 +110,13 @@ class BackTapSettingsRepositoryTest {
     }
 
     @Test
+    fun `test updating detectionMode`() = testScope.runTest {
+        repository.setDetectionMode(DetectionMode.CUSTOM_GESTURES)
+        val settings = repository.settingsFlow.first()
+        assertEquals(DetectionMode.CUSTOM_GESTURES, settings.detectionMode)
+    }
+
+    @Test
     fun `test updateSettings atomically`() = testScope.runTest {
         val newSettings = BackTapSettings(
             doubleTapAction = BackTapAction.QUICK_SETTINGS,
@@ -118,7 +127,8 @@ class BackTapSettingsRepositoryTest {
             gateScreenOff = false,
             gateInCall = true,
             autostartOnBoot = false,
-            serviceEnabled = false
+            serviceEnabled = false,
+            detectionMode = DetectionMode.CUSTOM_GESTURES
         )
         repository.updateSettings(newSettings)
 
@@ -132,5 +142,6 @@ class BackTapSettingsRepositoryTest {
         assertTrue(retrieved.gateInCall)
         assertFalse(retrieved.autostartOnBoot)
         assertFalse(retrieved.serviceEnabled)
+        assertEquals(DetectionMode.CUSTOM_GESTURES, retrieved.detectionMode)
     }
 }

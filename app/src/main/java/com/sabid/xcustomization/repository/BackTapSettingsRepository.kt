@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.sabid.xcustomization.actions.BackTapAction
+import com.sabid.xcustomization.engine.DetectionMode
 import com.sabid.xcustomization.engine.Sensitivity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -29,7 +30,8 @@ data class BackTapSettings(
     val gateScreenOff: Boolean = true,
     val gateInCall: Boolean = true,
     val autostartOnBoot: Boolean = true,
-    val serviceEnabled: Boolean = true
+    val serviceEnabled: Boolean = true,
+    val detectionMode: DetectionMode = DetectionMode.CLASSIC_BACK_TAP
 )
 
 object BackTapPreferenceKeys {
@@ -44,6 +46,7 @@ object BackTapPreferenceKeys {
     val GATE_IN_CALL = booleanPreferencesKey("gate_in_call")
     val AUTOSTART_ON_BOOT = booleanPreferencesKey("autostart_on_boot")
     val SERVICE_ENABLED = booleanPreferencesKey("service_enabled")
+    val DETECTION_MODE = stringPreferencesKey("detection_mode")
 }
 
 open class BackTapSettingsRepository(private val dataStore: DataStore<Preferences>) {
@@ -61,6 +64,7 @@ open class BackTapSettingsRepository(private val dataStore: DataStore<Preference
             val tripleActionId = prefs[BackTapPreferenceKeys.TRIPLE_TAP_ACTION] ?: BackTapAction.NOTIFICATIONS.id
             val sensStr = prefs[BackTapPreferenceKeys.SENSITIVITY] ?: Sensitivity.MEDIUM.name
             val customThresh = prefs[BackTapPreferenceKeys.CUSTOM_THRESHOLD]?.takeIf { it > 0f }
+            val modeStr = prefs[BackTapPreferenceKeys.DETECTION_MODE] ?: DetectionMode.CLASSIC_BACK_TAP.name
 
             BackTapSettings(
                 doubleTapAction = BackTapAction.fromId(doubleActionId),
@@ -73,7 +77,8 @@ open class BackTapSettingsRepository(private val dataStore: DataStore<Preference
                 gateScreenOff = prefs[BackTapPreferenceKeys.GATE_SCREEN_OFF] ?: true,
                 gateInCall = prefs[BackTapPreferenceKeys.GATE_IN_CALL] ?: true,
                 autostartOnBoot = prefs[BackTapPreferenceKeys.AUTOSTART_ON_BOOT] ?: true,
-                serviceEnabled = prefs[BackTapPreferenceKeys.SERVICE_ENABLED] ?: true
+                serviceEnabled = prefs[BackTapPreferenceKeys.SERVICE_ENABLED] ?: true,
+                detectionMode = try { DetectionMode.valueOf(modeStr) } catch (_: Exception) { DetectionMode.CLASSIC_BACK_TAP }
             )
         }
 
@@ -137,6 +142,12 @@ open class BackTapSettingsRepository(private val dataStore: DataStore<Preference
         }
     }
 
+    open suspend fun setDetectionMode(mode: DetectionMode) {
+        dataStore.edit { prefs ->
+            prefs[BackTapPreferenceKeys.DETECTION_MODE] = mode.name
+        }
+    }
+
     open suspend fun updateSettings(settings: BackTapSettings) {
         dataStore.edit { prefs ->
             prefs[BackTapPreferenceKeys.DOUBLE_TAP_ACTION] = settings.doubleTapAction.id
@@ -154,6 +165,7 @@ open class BackTapSettingsRepository(private val dataStore: DataStore<Preference
             prefs[BackTapPreferenceKeys.GATE_IN_CALL] = settings.gateInCall
             prefs[BackTapPreferenceKeys.AUTOSTART_ON_BOOT] = settings.autostartOnBoot
             prefs[BackTapPreferenceKeys.SERVICE_ENABLED] = settings.serviceEnabled
+            prefs[BackTapPreferenceKeys.DETECTION_MODE] = settings.detectionMode.name
         }
     }
 }

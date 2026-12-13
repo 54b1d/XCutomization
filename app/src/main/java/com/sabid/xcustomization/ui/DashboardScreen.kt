@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AppShortcut
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.ArrowDropDown
@@ -51,10 +52,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -79,6 +82,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sabid.xcustomization.actions.BackTapAction
 import com.sabid.xcustomization.engine.BackTapEvent
+import com.sabid.xcustomization.engine.DetectionMode
 import com.sabid.xcustomization.engine.Sensitivity
 import com.sabid.xcustomization.engine.TapType
 import com.sabid.xcustomization.repository.BackTapSettings
@@ -87,6 +91,7 @@ import com.sabid.xcustomization.ui.theme.XCutomizationTheme
 @Composable
 fun DashboardScreen(
     viewModel: MainViewModel,
+    onNavigateBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -126,6 +131,8 @@ fun DashboardScreen(
         onGateInCallChange = { viewModel.setGateInCall(it) },
         onAutostartOnBootChange = { viewModel.setAutostartOnBoot(it) },
         onHapticFeedbackChange = { viewModel.setHapticFeedbackEnabled(it) },
+        onActivateClassicMode = { viewModel.setDetectionMode(DetectionMode.CLASSIC_BACK_TAP) },
+        onNavigateBack = onNavigateBack,
         modifier = modifier
     )
 }
@@ -145,6 +152,8 @@ fun DashboardContent(
     onHapticFeedbackChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     onAutostartOnBootChange: (Boolean) -> Unit = {},
+    onActivateClassicMode: () -> Unit = {},
+    onNavigateBack: (() -> Unit)? = null,
     liveForce: Float = 0f,
     isPressed: Boolean = false,
     lastGesture: BackTapEvent.TapDetected? = null,
@@ -165,10 +174,20 @@ fun DashboardContent(
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
-                            text = "Back Tap",
+                            text = "Classic Back Tap",
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.titleLarge
                         )
+                    }
+                },
+                navigationIcon = {
+                    if (onNavigateBack != null) {
+                        IconButton(onClick = onNavigateBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = "Back"
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -187,6 +206,41 @@ fun DashboardContent(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Spacer(modifier = Modifier.height(4.dp))
+
+            if (settings.detectionMode != DetectionMode.CLASSIC_BACK_TAP) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Custom Recorded Gestures active",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer
+                            )
+                            Text(
+                                text = "Activate Classic Back Tap to use predefined double/triple tap detection.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        FilledTonalButton(onClick = onActivateClassicMode) {
+                            Text("Activate")
+                        }
+                    }
+                }
+            }
 
             ServiceStatusCard(
                 isServiceRunning = isServiceRunning,

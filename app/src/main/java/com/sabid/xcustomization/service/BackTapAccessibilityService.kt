@@ -10,12 +10,16 @@ import android.os.VibratorManager
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import com.sabid.xcustomization.actions.ActionExecutor
-import com.sabid.xcustomization.actions.BackTapAction
 import com.sabid.xcustomization.engine.BackTapDetector
 import com.sabid.xcustomization.engine.BackTapEvent
+import com.sabid.xcustomization.engine.DetectionMode
 import com.sabid.xcustomization.engine.Sensitivity
 import com.sabid.xcustomization.engine.TapType
 import com.sabid.xcustomization.gating.GatingManager
+import com.sabid.xcustomization.gesture.CustomGestureDatabase
+import com.sabid.xcustomization.gesture.CustomGestureEngine
+import com.sabid.xcustomization.gesture.CustomGestureMatch
+import com.sabid.xcustomization.gesture.CustomGestureRepository
 import com.sabid.xcustomization.repository.BackTapSettings
 import com.sabid.xcustomization.repository.BackTapSettingsRepository
 import com.sabid.xcustomization.repository.backTapDataStore
@@ -36,11 +40,15 @@ class BackTapAccessibilityService : AccessibilityService() {
     private val serviceScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     lateinit var tapDetector: BackTapDetector
         private set
+    lateinit var customGestureEngine: CustomGestureEngine
+        private set
     lateinit var actionExecutor: ActionExecutor
         private set
     lateinit var gatingManager: GatingManager
         private set
     lateinit var settingsRepository: BackTapSettingsRepository
+        private set
+    lateinit var customGestureRepository: CustomGestureRepository
         private set
 
     private var sensorManager: SensorManager? = null
@@ -49,14 +57,21 @@ class BackTapAccessibilityService : AccessibilityService() {
     var currentSettings: BackTapSettings = BackTapSettings()
         private set
 
+    @Volatile
+    private var recordingPaused: Boolean = false
+
     override fun onCreate() {
         super.onCreate()
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         tapDetector = BackTapDetector(scope = serviceScope)
+        customGestureEngine = CustomGestureEngine()
         actionExecutor = ActionExecutor(this)
         gatingManager = GatingManager(this)
         gatingManager.register()
         settingsRepository = BackTapSettingsRepository(applicationContext.backTapDataStore)
+        customGestureRepository = CustomGestureRepository(
+            CustomGestureDatabase.getInstance(applicationContext).dao()
+        )
         instance = this
 
         serviceScope.launch {
@@ -67,6 +82,18 @@ class BackTapAccessibilityService : AccessibilityService() {
                 gatingManager.gateScreenOff = settings.gateScreenOff
                 gatingManager.gateInCall = settings.gateInCall
                 updateListeningState()
+            }
+        }
+
+        serviceScope.launch {
+            customGestureRepository.gesturesFlow.collect { gestures ->
+                customGestureEngine.registeredGestures = gestures
+            }
+        }
+
+        serviceScope.launch {
+            customGestureRepository.falseFlagsFlow.collect { flags ->
+                customGestureEngine.falseFlags = flags
             }
         }
 
@@ -88,6 +115,16 @@ class BackTapAccessibilityService : AccessibilityService() {
         }
 
         serviceScope.launch {
+            customGestureEngine.matches.collect { match ->
+                try {
+                    handleCustomGestureMatch(match)
+                } catch (t: Throwable) {
+                    Log.e(TAG, "Error handling custom gesture match: ${t.message}", t)
+                }
+            }
+        }
+
+        serviceScope.launch {
             tapDetector.currentTapForce.collect { force ->
                 _liveTapForce.value = force
             }
@@ -102,6 +139,18 @@ class BackTapAccessibilityService : AccessibilityService() {
         serviceScope.launch {
             tapDetector.tapCount.collect { count ->
                 _tapCount.value = count
+            }
+        }
+
+        serviceScope.launch {
+            customGestureEngine.liveEnergy.collect { energy ->
+                _liveCustomEnergy.value = energy
+            }
+        }
+
+        serviceScope.launch {
+            customGestureEngine.lastRejectionReason.collect { reason ->
+                _lastCustomRejectionReason.value = reason
             }
         }
     }
@@ -132,8 +181,14 @@ class BackTapAccessibilityService : AccessibilityService() {
         _liveTapForce.value = 0f
         _lastTapEvent.value = null
         _tapCount.value = 0
+        _liveCustomEnergy.value = 0f
+        _lastCustomMatch.value = null
+        _lastCustomRejectionReason.value = null
         gatingManager.unregister()
-        sensorManager?.let { tapDetector.stopListening(it) }
+        sensorManager?.let {
+            tapDetector.stopListening(it)
+            customGestureEngine.stopListening(it)
+        }
         serviceScope.cancel()
     }
 
@@ -147,23 +202,53 @@ class BackTapAccessibilityService : AccessibilityService() {
 
     fun setEngineEnabled(enabled: Boolean) {
         tapDetector.isEnabled = enabled
+        customGestureEngine.isEnabled = enabled
         if (!enabled) {
             tapDetector.reset()
+            customGestureEngine.resetState()
         }
+    }
+
+    fun setRecordingPaused(paused: Boolean) {
+        recordingPaused = paused
+        updateListeningState()
     }
 
     private fun updateListeningState() {
         try {
             val sm = sensorManager ?: return
-            val shouldListen = currentSettings.serviceEnabled && !gatingManager.isGated.value
-            if (shouldListen) {
-                tapDetector.isEnabled = true
-                val success = tapDetector.startListening(sm)
-                Log.d(TAG, "Listening state updated -> active ($success)")
-            } else {
+            val shouldListen = currentSettings.serviceEnabled &&
+                !gatingManager.isGated.value &&
+                !recordingPaused
+
+            if (!shouldListen) {
                 tapDetector.isEnabled = false
                 tapDetector.stopListening(sm)
-                Log.d(TAG, "Listening state updated -> paused (serviceEnabled=${currentSettings.serviceEnabled}, isGated=${gatingManager.isGated.value})")
+                customGestureEngine.isEnabled = false
+                customGestureEngine.stopListening(sm)
+                Log.d(
+                    TAG,
+                    "Listening state -> paused (enabled=${currentSettings.serviceEnabled}, gated=${gatingManager.isGated.value}, recordingPaused=$recordingPaused)"
+                )
+                return
+            }
+
+            when (currentSettings.detectionMode) {
+                DetectionMode.CLASSIC_BACK_TAP -> {
+                    customGestureEngine.isEnabled = false
+                    customGestureEngine.stopListening(sm)
+                    tapDetector.isEnabled = true
+                    val success = tapDetector.startListening(sm)
+                    Log.d(TAG, "Listening state -> CLASSIC_BACK_TAP ($success)")
+                }
+
+                DetectionMode.CUSTOM_GESTURES -> {
+                    tapDetector.isEnabled = false
+                    tapDetector.stopListening(sm)
+                    customGestureEngine.isEnabled = true
+                    val success = customGestureEngine.startListening(sm)
+                    Log.d(TAG, "Listening state -> CUSTOM_GESTURES ($success)")
+                }
             }
         } catch (t: Throwable) {
             Log.e(TAG, "Error updating listening state: ${t.message}", t)
@@ -196,6 +281,30 @@ class BackTapAccessibilityService : AccessibilityService() {
             }
         } catch (t: Throwable) {
             Log.e(TAG, "Error handling back tap event: ${t.message}", t)
+        }
+    }
+
+    private fun handleCustomGestureMatch(match: CustomGestureMatch) {
+        try {
+            Log.i(TAG, "Custom gesture matched: ${match.gesture.name} -> ${match.gesture.action} (score=${match.normalizedScore})")
+
+            if (currentSettings.hapticFeedbackEnabled) {
+                triggerHapticFeedback()
+            }
+
+            actionExecutor.execute(match.gesture.action, match.gesture.appPackage, this)
+            _lastCustomMatch.value = match
+
+            serviceScope.launch {
+                try {
+                    customGestureRepository.recordTriggerEvent(match)
+                    _customGestureFlow.emit(match)
+                } catch (t: Throwable) {
+                    Log.e(TAG, "Error recording custom gesture match: ${t.message}", t)
+                }
+            }
+        } catch (t: Throwable) {
+            Log.e(TAG, "Error handling custom gesture match: ${t.message}", t)
         }
     }
 
@@ -241,6 +350,18 @@ class BackTapAccessibilityService : AccessibilityService() {
 
         private val _tapCount = MutableStateFlow(0)
         val tapCount: StateFlow<Int> = _tapCount.asStateFlow()
+
+        private val _customGestureFlow = MutableSharedFlow<CustomGestureMatch>(extraBufferCapacity = 32)
+        val customGestureFlow: SharedFlow<CustomGestureMatch> = _customGestureFlow.asSharedFlow()
+
+        private val _liveCustomEnergy = MutableStateFlow(0f)
+        val liveCustomEnergy: StateFlow<Float> = _liveCustomEnergy.asStateFlow()
+
+        private val _lastCustomMatch = MutableStateFlow<CustomGestureMatch?>(null)
+        val lastCustomMatch: StateFlow<CustomGestureMatch?> = _lastCustomMatch.asStateFlow()
+
+        private val _lastCustomRejectionReason = MutableStateFlow<String?>(null)
+        val lastCustomRejectionReason: StateFlow<String?> = _lastCustomRejectionReason.asStateFlow()
 
         @Volatile
         var instance: BackTapAccessibilityService? = null
