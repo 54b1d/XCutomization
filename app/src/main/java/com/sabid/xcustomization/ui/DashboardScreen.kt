@@ -37,7 +37,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -67,14 +66,14 @@ fun DashboardScreen(
     val customGestures by viewModel.customGestures.collectAsStateWithLifecycle()
     val falseFlags by viewModel.falseFlags.collectAsStateWithLifecycle()
     val vibrateState by viewModel.vibrateTimerState.collectAsStateWithLifecycle()
-    val hasPolicyAccess = remember(vibrateState) { viewModel.hasNotificationPolicyAccess() }
-    val hasNotifPermission = remember { viewModel.hasPostNotificationsPermission(context) }
+    val hasPolicyAccess by viewModel.hasNotificationPolicyAccess.collectAsStateWithLifecycle()
+    val hasNotifPermission by viewModel.hasNotificationPermission.collectAsStateWithLifecycle()
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                viewModel.checkAccessibilityServiceStatus()
+                viewModel.checkPermissionsStatus()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)

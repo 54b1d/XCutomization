@@ -113,13 +113,13 @@ class CustomGestureEngine(
             val gyroSensor = sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
 
             val linearReg = linearAccelSensor?.let {
-                sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_FASTEST)
+                sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME)
             } ?: false
             val accelReg = accelSensor?.let {
-                sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_FASTEST)
+                sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME)
             } ?: false
             gyroSensor?.let {
-                sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_FASTEST)
+                sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME)
             }
             return linearReg || accelReg
         }

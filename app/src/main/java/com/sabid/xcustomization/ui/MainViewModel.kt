@@ -72,6 +72,12 @@ class MainViewModel @JvmOverloads constructor(
     private val _isAccessibilityServiceEnabled = MutableStateFlow(false)
     val isAccessibilityServiceEnabled: StateFlow<Boolean> = _isAccessibilityServiceEnabled.asStateFlow()
 
+    private val _hasNotificationPermission = MutableStateFlow(true)
+    val hasNotificationPermission: StateFlow<Boolean> = _hasNotificationPermission.asStateFlow()
+
+    private val _hasNotificationPolicyAccess = MutableStateFlow(true)
+    val hasNotificationPolicyAccess: StateFlow<Boolean> = _hasNotificationPolicyAccess.asStateFlow()
+
     val vibrateTimerState: StateFlow<VibrateTimerState> = VibrateTimerManager.getInstance(application).timerState
 
     // Custom gesture recording & live match state
@@ -98,7 +104,7 @@ class MainViewModel @JvmOverloads constructor(
     private val localActionExecutor = ActionExecutor(application)
 
     init {
-        checkAccessibilityServiceStatus()
+        checkPermissionsStatus()
         setupTapObservers()
         viewModelScope.launch {
             settings.collect { s ->
@@ -228,11 +234,16 @@ class MainViewModel @JvmOverloads constructor(
         studio.startListening(sm)
     }
 
-    fun checkAccessibilityServiceStatus() {
+    fun checkPermissionsStatus() {
         val context = getApplication<Application>()
-        val active = isServiceEnabled(context)
-        _isAccessibilityServiceEnabled.value = active
+        _isAccessibilityServiceEnabled.value = isServiceEnabled(context)
+        _hasNotificationPermission.value = hasPostNotificationsPermission(context)
+        _hasNotificationPolicyAccess.value = hasNotificationPolicyAccess()
         updateFallbackSensors()
+    }
+
+    fun checkAccessibilityServiceStatus() {
+        checkPermissionsStatus()
     }
 
     private fun isServiceEnabled(context: Context): Boolean {
